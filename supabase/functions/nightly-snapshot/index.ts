@@ -1,8 +1,9 @@
 // Deploy with:
 // supabase functions deploy nightly-snapshot
-// Runs nightly at 23:00 UTC from a pg_cron job (cron: 0 23 * * *), and again at 23:30 UTC
-// from the nightly-snapshot-retry job (cron: 30 23 * * *, see
-// supabase/manual/2026-11-23_nightly_snapshot_retry.sql). The retry skips the sync when the
+// Runs nightly at 22:20 UTC from a pg_cron job (cron: 20 22 * * *), and again at 22:50 UTC
+// from the nightly-snapshot-retry job (cron: 50 22 * * *, see
+// supabase/manual/2026-11-23_nightly_snapshot_retry.sql and
+// supabase/manual/2026-12-01_nightly_snapshot_schedule.sql). The retry skips the sync when the
 // first run already synced within SYNC_FRESH_MS, and redoes it when the first run timed out.
 // Both jobs must send an x-cron-secret header matching CRON_SECRET.
 // Required secrets: FINNHUB_API_KEY, APP_SUPABASE_URL,
@@ -74,7 +75,7 @@ const SYNC_BUDGET_MS = 100_000
 const RUN_BUDGET_MS = 135_000
 // A user synced within this long (by this function or the Sync Now button) is not synced
 // again. Matches SYNC_RATE_LIMIT_MS in app/api/simplefin/sync/route.js, and makes the
-// 23:30 UTC retry job skip the sync when the 23:00 run already did it.
+// 22:50 UTC retry job skip the sync when the 22:20 run already did it.
 const SYNC_FRESH_MS = 60 * 60 * 1000
 const UPSERT_CHUNK_SIZE = 500
 let finnhubQueue: Promise<void> = Promise.resolve()
