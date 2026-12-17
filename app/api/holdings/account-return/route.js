@@ -1,6 +1,16 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 
+// Short periods match the holdings period column (components/dashboard/PeriodChange.jsx):
+// the change from the snapshot N days before the latest one (1d: the previous snapshot).
+const PERIOD_DAYS = { '1d': 1, '7d': 7, '30d': 30, '90d': 90 }
+
+function shiftDate(dateStr, days) {
+  const d = new Date(`${dateStr}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().split('T')[0]
+}
+
 function getPeriodStartDate(period) {
   const now = new Date()
   if (period === 'ytd') {
@@ -9,6 +19,12 @@ function getPeriodStartDate(period) {
   if (period === '1y') {
     const d = new Date()
     d.setFullYear(d.getFullYear() - 1)
+    return d.toISOString().split('T')[0]
+  }
+  if (PERIOD_DAYS[period]) {
+    // A week of slack so the snapshot on or before the period start is included
+    const d = new Date()
+    d.setUTCDate(d.getUTCDate() - PERIOD_DAYS[period] - 7)
     return d.toISOString().split('T')[0]
   }
   return null
@@ -60,8 +76,18 @@ export async function GET(request) {
       return NextResponse.json({ hasData: false, dataPoints: snapshots?.length ?? 0 })
     }
 
-    const startSnap = snapshots[0]
     const endSnap = snapshots[snapshots.length - 1]
+    let startSnap = snapshots[0]
+    if (period === '1d') {
+      startSnap = snapshots[snapshots.length - 2]
+    } else if (PERIOD_DAYS[period]) {
+      // Latest snapshot on or before the period start, else the oldest one fetched
+      const target = shiftDate(endSnap.date, -PERIOD_DAYS[period])
+      for (const s of snapshots) {
+        if (s.date > target) break
+        startSnap = s
+      }
+    }
 
     const changeDollar = endSnap.balance - startSnap.balance
     const changePct = startSnap.balance > 0

@@ -87,6 +87,16 @@ function formatShortDate(dateStr) {
     .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+const RETURN_PERIODS = [
+  { key: '1d', label: '1D' },
+  { key: '7d', label: '7D' },
+  { key: '30d', label: '30D' },
+  { key: '90d', label: '90D' },
+  { key: 'ytd', label: 'YTD' },
+  { key: '1y', label: '1Y' },
+  { key: 'alltime', label: 'ALL', note: 'All time' },
+]
+
 function AccountReturnBanner({ accountId }) {
   const [periodReturn, setPeriodReturn] = useState(null)
   const [returnPeriod, setReturnPeriod] = useState('ytd')
@@ -114,7 +124,7 @@ function AccountReturnBanner({ accountId }) {
       padding: '8px 12px',
       margin: '0 16px 12px',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <span style={{ fontSize: 10, color: '#7d8590' }}>ACCOUNT RETURN</span>
           {hasEnoughData ? (
@@ -130,7 +140,10 @@ function AccountReturnBanner({ accountId }) {
               </div>
               <div style={{ fontSize: 10, color: '#7d8590' }}>
                 {formatShortDate(periodReturn.startDate)} → {formatShortDate(periodReturn.endDate)}
-                {returnPeriod === 'ytd' ? ' (YTD)' : returnPeriod === '1y' ? ' (1Y)' : ' (All time)'}
+                {(() => {
+                  const p = RETURN_PERIODS.find((r) => r.key === returnPeriod)
+                  return p ? ` (${p.note ?? p.label})` : ''
+                })()}
               </div>
             </>
           ) : (
@@ -139,8 +152,8 @@ function AccountReturnBanner({ accountId }) {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          {['ytd', '1y', 'alltime'].map((p) => (
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {RETURN_PERIODS.map(({ key: p, label }) => (
             <button
               key={p}
               onClick={() => setReturnPeriod(p)}
@@ -156,7 +169,7 @@ function AccountReturnBanner({ accountId }) {
                 fontFamily: 'monospace',
               }}
             >
-              {p === 'ytd' ? 'YTD' : p === '1y' ? '1Y' : 'ALL'}
+              {label}
             </button>
           ))}
         </div>
