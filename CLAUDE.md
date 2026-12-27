@@ -106,7 +106,7 @@ See `lib/colors.js` for the authoritative design token reference.
 
 **Shared utilities:**
 - `lib/format.js` - `fmt()`, `fmtCompact()`, `fmtPercent()`, `fmtShares()` for all monetary/numeric formatting. Use these everywhere; do not inline number formatting.
-- `lib/constants.js` - `DEMO_EMAIL` and other shared constants
+- `lib/constants.js` - `DEMO_USER_ID` and other shared constants
 - `lib/colors.js` - design token reference
 - `lib/utils.js` - `cn()` (clsx + tailwind-merge)
 - `SLICE_COLORS` array in `AllocationWidget.jsx` / `AllocationChart.jsx` for pie chart slices
@@ -181,6 +181,7 @@ Holdings RLS joins to accounts to verify `accounts.user_id = auth.uid()`. From t
 - `POST /api/admin/revoke-invite`
 
 **Other:**
+- `POST /api/demo-login` - signs the visitor in to the demo account (same origin only, never reads the body)
 - `GET /api/version` - returns build hash for auto-refresh on redeploy
 
 Finnhub free tier: 60 API calls/minute. Polygon.io key goes in the `Authorization` header (`Bearer <key>`), not in the URL query string. Batch fetches use `Promise.all()`.
@@ -208,13 +209,16 @@ SimpleFIN syncs real bank/brokerage balances and transactions via a user-provide
 - Finnhub metadata refreshes run after every user's snapshot is written, once per ticker, only while the run budget lasts. The metadata TTL is 5-9 days per ticker (`metadataTtlMs`, mirrored in `lib/security-metadata.js`)
 - Transactions, holdings and snapshots are written in batched array upserts (chunks of 500). Every row in one batch must have the same keys, because supabase-js nulls a column a row leaves out
 - Records each run in `batchfolio.snapshot_runs` (insert at start, update at end) and logs a `[nightly] Run summary` line
-- Skips the demo user (checked against `DEMO_EMAIL`)
+- Skips the demo user (the `DEMO_USER_ID` secret, or the demo email when the secret is not set)
 - All `.from()` calls must use `.schema('batchfolio')` because the client is initialized without a default schema
 - Secrets use `APP_SUPABASE_URL` and `SERVICE_ROLE_KEY` naming - the `SUPABASE_` prefix is reserved by Supabase and cannot be used for custom secrets
 
 ## Key Conventions
 
-- **Demo user guard:** check `user.email === DEMO_EMAIL` (from `lib/constants.js`) before any write operation. Block writes silently or show a toast - never mutate demo data.
+- **Demo user guard:** check `user.id === DEMO_USER_ID` (from `lib/constants.js`) before any write operation. Block writes silently or show a toast - never mutate demo data. Routes that write with the service role must return 403 for the demo user right after the session check, because the database trigger does not stop them.
+- **Demo sign-in:** the login button calls `POST /api/demo-login`, which signs in the demo user with a token generated on the server. Never put the demo email or a demo password in browser code. The route needs `SERVICE_ROLE_KEY` and returns 403 unless the Origin header matches.
+- **Demo sign-out:** use `scope: 'local'`, because every visitor shares the account and the default scope would end all of their sessions.
+- **Demo writes in the database:** the `demo_read_only` trigger (function `batchfolio.demo_block_writes`, in `supabase/manual/2026-12-22_demo_read_only.sql`) refuses demo writes on all nine user data tables with 42501. Add it to any new table that users can write to. To check it, run `node --env-file=.env.local scripts/check-demo-readonly.mjs`.
 - **Ticker validation:** apply `/^[A-Z0-9.\-]{1,10}$/` before any external API call.
 - **CASH ticker:** never open the stock drawer, never fetch a quote. Use `avg_cost_basis` as the price directly.
 - **Synced mutual funds:** use `last_synced_price`; never call Finnhub for holdings where `is_synced = true` and a price is already stored.

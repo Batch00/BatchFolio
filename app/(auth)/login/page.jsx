@@ -6,7 +6,6 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { getBrowserClient } from '@/lib/supabase-browser'
-import { DEMO_EMAIL } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -127,17 +126,14 @@ export default function LoginPage() {
               onClick={async () => {
                 setLoading(true)
                 setError(null)
-                const { error: err } = await supabase.auth.signInWithPassword({
-                  email: DEMO_EMAIL,
-                  password: 'demo1234',
-                })
-                if (err) {
-                  setError(err.message)
+                const res = await fetch('/api/demo-login', { method: 'POST' }).catch(() => null)
+                if (!res?.ok) {
+                  setError('Demo unavailable. Try again.')
                   setLoading(false)
-                } else {
-                  router.push('/')
-                  router.refresh()
+                  return
                 }
+                // A full page load drops any pages cached for a previously signed-in account
+                window.location.assign('/')
               }}
               disabled={loading}
               className="w-full border border-[#21262d] bg-transparent text-[#7d8590] hover:text-[#e6edf3] hover:border-[#7d8590] transition-colors rounded-md py-2 text-sm"

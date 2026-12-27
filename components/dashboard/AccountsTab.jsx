@@ -985,6 +985,7 @@ export default function AccountsTab({ onOpenDrawer, isDemo, onDemoBlock }) {
   async function handleDragEnd(event) {
     const { active, over } = event
     if (!over || active.id === over.id) return
+    if (isDemo) { onDemoBlock?.(); return }
     const oldIndex = accounts.findIndex((a) => a.id === active.id)
     const newIndex = accounts.findIndex((a) => a.id === over.id)
     const reordered = arrayMove(accounts, oldIndex, newIndex)

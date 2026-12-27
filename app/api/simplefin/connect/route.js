@@ -1,22 +1,11 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
+import { DEMO_USER_ID } from '@/lib/constants'
 import { isSimplefinUrl } from '@/lib/simplefin'
 
 export async function POST(request) {
   try {
-    const { setupToken } = await request.json()
-    if (!setupToken) {
-      return Response.json({ error: 'setupToken is required' }, { status: 400 })
-    }
-
-    // Decode base64 setup token to get claim URL
-    const claimUrl = Buffer.from(setupToken.trim(), 'base64').toString('utf-8').trim()
-
-    if (!isSimplefinUrl(claimUrl)) {
-      return Response.json({ error: 'Invalid setup token' }, { status: 400 })
-    }
-
     // Get current user from session before claiming, so an expired session cannot spend the token
     const cookieStore = await cookies()
     const supabaseAuth = createServerClient(
@@ -36,6 +25,21 @@ export async function POST(request) {
     const { data: { user }, error: authErr } = await supabaseAuth.auth.getUser()
     if (authErr || !user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (user.id === DEMO_USER_ID) {
+      return Response.json({ error: 'The demo account is read-only.' }, { status: 403 })
+    }
+
+    const { setupToken } = await request.json()
+    if (!setupToken) {
+      return Response.json({ error: 'setupToken is required' }, { status: 400 })
+    }
+
+    // Decode base64 setup token to get claim URL
+    const claimUrl = Buffer.from(setupToken.trim(), 'base64').toString('utf-8').trim()
+
+    if (!isSimplefinUrl(claimUrl)) {
+      return Response.json({ error: 'Invalid setup token' }, { status: 400 })
     }
 
     // POST to claim URL to exchange for access URL (one-time use)
