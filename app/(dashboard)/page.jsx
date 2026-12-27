@@ -12,7 +12,7 @@ import TransactionsTab from '@/components/dashboard/TransactionsTab'
 import SettingsTab from '@/components/dashboard/SettingsTab'
 import StockDrawer from '@/components/StockDrawer'
 import { LayoutDashboard, Briefcase, PieChart, Star, Settings2, X, Receipt, TriangleAlert } from 'lucide-react'
-import { DEMO_EMAIL } from '@/lib/constants'
+import { DEMO_USER_ID } from '@/lib/constants'
 
 const TABS = [
   { id: 'overview',      label: 'Overview',      icon: LayoutDashboard },
@@ -48,7 +48,7 @@ export default function App() {
   const [connErrors, setConnErrors] = useState(null)
   const [connErrorDismissed, setConnErrorDismissed] = useState(false)
 
-  const isDemo = user?.email === DEMO_EMAIL
+  const isDemo = user?.id === DEMO_USER_ID
   const updateAvailable =
     initialVersionRef.current &&
     currentVersion &&
@@ -76,7 +76,7 @@ export default function App() {
 
   // Check SimpleFIN connection errors
   useEffect(() => {
-    if (!user || user.email === DEMO_EMAIL) return
+    if (!user || user.id === DEMO_USER_ID) return
     supabase
       .from('simplefin_connections')
       .select('connection_errors')
@@ -183,7 +183,7 @@ export default function App() {
           }}
         >
           <span style={{ color: '#fbbf24', fontSize: 12 }}>
-            You are in demo mode - data resets nightly.{' '}
+            You are in demo mode - read-only sample data.{' '}
             <a
               href="https://www.batch-apps.com"
               target="_blank"

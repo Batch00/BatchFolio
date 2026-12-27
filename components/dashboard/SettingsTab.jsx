@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
 import { Input } from '@/components/ui/input'
 import { TriangleAlert } from 'lucide-react'
+import { DEMO_USER_ID } from '@/lib/constants'
 
 function relativeTime(isoString) {
   if (!isoString) return null
@@ -118,6 +119,14 @@ export default function SettingsTab({ isDemo, onDemoBlock }) {
     } finally {
       setDisconnecting(false)
     }
+  }
+
+  async function handleSignOut() {
+    // The demo account is shared, so a visitor only ends their own session. Read the user
+    // from the session here because isDemo is false until the page has loaded the user.
+    const { data: { session } } = await supabase.auth.getSession()
+    await supabase.auth.signOut(session?.user.id === DEMO_USER_ID ? { scope: 'local' } : undefined)
+    window.location.reload()
   }
 
   return (
@@ -296,7 +305,7 @@ export default function SettingsTab({ isDemo, onDemoBlock }) {
           Account
         </p>
         <button
-          onClick={() => supabase.auth.signOut().then(() => window.location.reload())}
+          onClick={handleSignOut}
           className="text-xs text-[#7d8590] hover:text-[#e6edf3] transition-colors border border-[#21262d] rounded px-3 py-1.5"
         >
           Sign out

@@ -68,7 +68,7 @@ The app uses a data-terminal aesthetic -- dark slate background (`#0d1117`) with
 ### Other
 - Nightly net worth snapshot via Edge Function (runs 22:20 UTC, retry at 22:50 UTC)
 - Invite-only access with admin invite management
-- Demo mode with pre-loaded read-only data (resets nightly)
+- Demo mode with pre-loaded, read-only sample data
 - Installable PWA for mobile
 - Mobile responsive with bottom navigation
 
@@ -208,7 +208,7 @@ The demo user is skipped. Transactions, holdings and snapshots are written in ba
 
 ### reset-demo
 
-Resets demo user data. Not scheduled; demo writes are blocked at the component level. Requests must send an `x-cron-secret` header matching `CRON_SECRET`.
+Resets demo user data. Not scheduled; demo writes are blocked in the UI, the SimpleFIN routes and the database. Requests must send an `x-cron-secret` header matching `CRON_SECRET`.
 
 ### Deploy
 
@@ -238,7 +238,7 @@ DEMO_USER_ID=uuid-of-demo-user
 
 **Supabase RLS as primary data isolation.** Row-level security policies enforce user scoping at the database layer. Application code does not rely on appending `user_id` filters as the primary guard.
 
-**Demo mode is enforced at the component level.** The demo account (`demo@batchfolio.app`) is identified by email. All write operations (add account, add holding, sync, etc.) check `isDemo` and block the action with an inline notice.
+**Demo mode is read-only at every layer.** The demo account is identified by its user id (`DEMO_USER_ID` in `lib/constants.js`). The UI checks `isDemo` and blocks write actions with a notice, the SimpleFIN routes return 403, and a database trigger (`supabase/manual/2026-12-22_demo_read_only.sql`) refuses the demo user's writes on every user data table. The demo button calls `POST /api/demo-login`, which signs in on the server, so no demo credential reaches the browser.
 
 **Invite-only access.** The signup flow checks for a matching row in the `invites` table before creating an account. Invites are managed by the admin via a dedicated page.
 

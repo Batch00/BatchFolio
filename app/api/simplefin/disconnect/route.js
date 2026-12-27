@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
+import { DEMO_USER_ID } from '@/lib/constants'
 
 export async function POST() {
   try {
@@ -23,6 +24,9 @@ export async function POST() {
     const { data: { user }, error: authErr } = await supabaseAuth.auth.getUser()
     if (authErr || !user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (user.id === DEMO_USER_ID) {
+      return Response.json({ error: 'The demo account is read-only.' }, { status: 403 })
     }
 
     const supabase = createServiceClient(
