@@ -197,17 +197,25 @@ SimpleFIN syncs real bank/brokerage balances and transactions via a user-provide
 5. Credit card accounts are routed to `liabilities`; shadow accounts hold their transactions
 6. The `access_url` is stored server-side only and never sent to the client
 
+**One sync implementation:** `supabase/functions/_shared/simplefin-sync.js` holds the whole sync, the URL check and the metadata rules. The Sync Now route and `nightly-snapshot` both import it, so a sync change needs a Vercel deploy and `supabase functions deploy nightly-snapshot`. Keep it plain JavaScript with no package imports and nothing specific to Node or Deno. Rules it must keep:
+- An account with stored holdings that comes back with no holdings list keeps its holdings and cash (its balance and transactions still update). A real sell-out is cleared by hand with `supabase/manual/2026-12-27_clear_sold_out_account.sql`
+- If any holding of an account fails to save, its other holdings are not deleted as sold and its cash row is not touched
+- An account stored as bank or retirement, or with stored holdings, is never turned into a credit card because its balance is negative. An account that already became a card stays one
+- Never delete an account or its holdings before the rows that replace them are saved
+- Check every database error, count it, and carry on with the other accounts. Log the step, the error code and our own row id only: no names, tickers, SimpleFIN ids, error messages or URLs
+- After any change run `node scripts/check-simplefin-sync.mjs` (made-up data and a fake database, no network)
+
 **Mutual funds from SimpleFIN:** use `last_synced_price` from the holdings row instead of calling Finnhub. Never call Finnhub for a holding where `is_synced = true` and `last_synced_price` is set.
 
 ## Edge Functions
 
 **`nightly-snapshot`** (Supabase Edge Function):
 - Triggered nightly at 22:20 UTC via `pg_cron` (cron: `20 22 * * *`), and again at 22:50 UTC by the `nightly-snapshot-retry` job (cron: `50 22 * * *`) in case the first sync timed out. Both are off the top of the hour because SimpleFIN often took over 100s to answer at 23:00 UTC; both stay before midnight UTC so the snapshot date is the same calendar day in Central
-- For each user: syncs SimpleFIN within `SYNC_BUDGET_MS` (100s per user, and nothing past `RUN_BUDGET_MS`, 135s from the start of the run; SimpleFIN can take over 60s), then always upserts the net worth, account and holding snapshots from the stored balances and holdings. A sync failure or timeout must never skip the snapshot
+- For each user: syncs SimpleFIN within `SYNC_BUDGET_MS` (100s per user, and nothing past `RUN_BUDGET_MS`, 135s from the start of the run; SimpleFIN can take over 60s), then always upserts the net worth, account and holding snapshots from the stored balances and holdings. A sync failure or timeout must never skip the snapshot, but a failed read of the stored data must, because the net worth would be wrong
 - A user synced within `SYNC_FRESH_MS` (1 hour, same as the Sync Now rate limit) is not synced again, so the 22:50 retry only syncs when the 22:20 run did not
-- Accounts whose connection needs re-auth (RBC does every so often) must never be zeroed or emptied: `simplefinAccountSkipReason` (in `lib/simplefin.js`, mirrored in the function) keeps an account's stored balance, holdings and cash when SimpleFIN returns an error for it, an empty balance or an older balance date. Both the nightly function and `/api/simplefin/sync` use it
-- Finnhub metadata refreshes run after every user's snapshot is written, once per ticker, only while the run budget lasts. The metadata TTL is 5-9 days per ticker (`metadataTtlMs`, mirrored in `lib/security-metadata.js`)
-- Transactions, holdings and snapshots are written in batched array upserts (chunks of 500). Every row in one batch must have the same keys, because supabase-js nulls a column a row leaves out
+- Accounts whose connection needs re-auth (RBC does every so often) must never be zeroed or emptied: `accountSkipReason` (in `_shared/simplefin-sync.js`) keeps an account's stored balance, holdings and cash when SimpleFIN returns an error for it, an empty balance or an older balance date
+- Finnhub metadata refreshes run after every user's snapshot is written, once per ticker, only while the run budget lasts. The metadata TTL is 5-9 days per ticker (`metadataTtlMs` in `_shared/simplefin-sync.js`)
+- Transactions, holdings and snapshots are written in batched array upserts (chunks of 500). Every row in one batch must have the same keys, because supabase-js nulls a column a row leaves out. A batch the database rejects for its data is retried row by row
 - Records each run in `batchfolio.snapshot_runs` (insert at start, update at end) and logs a `[nightly] Run summary` line
 - Skips the demo user (the `DEMO_USER_ID` secret, or the demo email when the secret is not set)
 - All `.from()` calls must use `.schema('batchfolio')` because the client is initialized without a default schema
