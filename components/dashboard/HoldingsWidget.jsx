@@ -23,7 +23,7 @@ export default function HoldingsWidget({ loading, holdings, sparklines, onOpenDr
     const map = {}
     Promise.all(
       tickers.map((ticker) =>
-        fetch(`/api/holdings/history?ticker=${ticker}&days=${days}`)
+        fetch(`/api/holdings/history?ticker=${ticker}&days=${days}&includedOnly=1`)
           .then((r) => r.json())
           .then((d) => { map[ticker] = d.history || [] })
           .catch(() => { map[ticker] = [] }),
