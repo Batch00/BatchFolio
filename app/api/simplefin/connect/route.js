@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
 import { DEMO_USER_ID } from '@/lib/constants'
-import { isSimplefinUrl } from '@/lib/simplefin'
+import { isSimplefinUrl } from '@/supabase/functions/_shared/simplefin-sync'
 
 export async function POST(request) {
   try {

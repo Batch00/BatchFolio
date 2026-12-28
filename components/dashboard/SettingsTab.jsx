@@ -208,6 +208,7 @@ export default function SettingsTab({ isDemo, onDemoBlock }) {
             {syncResult && (
               <p className="text-xs text-[#34d399]">
                 Synced {syncResult.accountsSynced} accounts, {syncResult.holdingsSynced} holdings, {syncResult.transactionsSynced ?? 0} transactions
+                {syncResult.skippedAccounts > 0 && `, ${syncResult.skippedAccounts} kept as they were and may need attention`}
               </p>
             )}
 
