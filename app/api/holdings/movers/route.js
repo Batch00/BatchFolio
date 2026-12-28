@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
+import { excludedHoldingIds } from '@/lib/excluded-holdings'
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url)
@@ -63,9 +64,14 @@ export async function GET(request) {
       return NextResponse.json({ gainers: [], losers: [], period: `${days}d`, hasData: false })
     }
 
+    // Snapshots saved before an account was excluded are still there, so leave them out
+    const excludedIds = await excludedHoldingIds(supabase, user.id)
+    currentSnaps = currentSnaps.filter((s) => !excludedIds.has(s.holding_id))
+    const includedOldSnaps = oldSnaps.filter((s) => !excludedIds.has(s.holding_id))
+
     // Build map of oldest snapshot per ticker from the old data
     const oldestByTicker = {}
-    for (const snap of oldSnaps) {
+    for (const snap of includedOldSnaps) {
       if (snap.ticker === 'CASH') continue
       if (!oldestByTicker[snap.ticker]) {
         oldestByTicker[snap.ticker] = snap
@@ -93,13 +99,13 @@ export async function GET(request) {
     const { data: holdingDetails } = userAccountIds.length > 0
       ? await supabase
           .from('holdings')
-          .select('ticker, description')
+          .select('id, ticker, description')
           .in('account_id', userAccountIds)
       : { data: [] }
 
     const descriptionMap = {}
     for (const h of (holdingDetails ?? [])) {
-      if (h.description && !descriptionMap[h.ticker]) {
+      if (h.description && !excludedIds.has(h.id) && !descriptionMap[h.ticker]) {
         descriptionMap[h.ticker] = h.description
       }
     }
@@ -112,7 +118,7 @@ export async function GET(request) {
 
       const pctChange = ((current.price - old.price) / old.price) * 100
       // Aggregate old market value for this ticker
-      const oldMV = oldSnaps
+      const oldMV = includedOldSnaps
         .filter((s) => s.ticker === ticker && s.date === old.date)
         .reduce((sum, s) => sum + s.market_value, 0)
       const dollarChange = current.marketValue - oldMV

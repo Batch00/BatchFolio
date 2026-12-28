@@ -34,21 +34,28 @@ export default function OverviewTab({ onOpenDrawer, onDataLoaded }) {
       supabase.from('holdings').select('*').limit(500),
       supabase.from('watchlist').select('*').order('added_at', { ascending: false }).limit(500),
       supabase.from('liabilities').select('balance'),
-      supabase.from('accounts').select('id, name, is_synced, balance, is_excluded'),
+      supabase.from('accounts').select('id, name, is_synced, balance, is_excluded, is_hidden'),
     ])
 
-    if (snapshotsRes.error) {
-      setError(snapshotsRes.error.message)
+    // Without the accounts there is no telling which holdings are excluded
+    const loadError = snapshotsRes.error ?? accountsRes.error
+    if (loadError) {
+      setError(loadError.message)
       setLoading(false)
       return
     }
 
-    const allHoldings = holdingsRes.data ?? []
-    const allAccounts = (accountsRes.data ?? []).filter((a) => !a.is_excluded)
+    // Drop excluded and hidden accounts and their holdings here, so nothing below counts them
+    const excludedAccountIds = new Set(
+      (accountsRes.data ?? []).filter((a) => a.is_hidden || a.is_excluded).map((a) => a.id)
+    )
+    const allAccounts = (accountsRes.data ?? []).filter((a) => !excludedAccountIds.has(a.id))
+    const allHoldings = (holdingsRes.data ?? []).filter((h) => !excludedAccountIds.has(h.account_id))
 
-    // Build synced account id set for filtering holdings
+    // A synced account counts by its balance only, so its holdings are never manual assets,
+    // even when the balance is zero or negative (same as the nightly snapshot)
     const syncedAccountIds = new Set(
-      allAccounts.filter((a) => a.is_synced && a.balance > 0).map((a) => a.id)
+      allAccounts.filter((a) => a.is_synced).map((a) => a.id)
     )
 
     const manualHoldings = allHoldings.filter((h) => !h.is_synced)
@@ -119,7 +126,7 @@ export default function OverviewTab({ onOpenDrawer, onDataLoaded }) {
       0,
     )
 
-    // Use account balance for synced accounts, holdings * price for manual (excluded accounts already filtered)
+    // Use account balance for synced accounts, holdings * price for manual (excluded accounts already dropped)
     const syncedAssetsLive = allAccounts
       .filter((a) => a.is_synced && a.balance > 0)
       .reduce((sum, a) => sum + (Number.isFinite(Number(a.balance)) ? Number(a.balance) : 0), 0)
@@ -195,12 +202,11 @@ export default function OverviewTab({ onOpenDrawer, onDataLoaded }) {
     0,
   )
 
-  // Use account balance for synced accounts, holdings * price for manual (filter excluded)
-  const activeAccounts = liveAccounts.filter((a) => !a.is_excluded)
+  // Use account balance for synced accounts, holdings * price for manual (excluded already dropped)
   const syncedAccountIdSet = new Set(
-    activeAccounts.filter((a) => a.is_synced && a.balance > 0).map((a) => a.id)
+    liveAccounts.filter((a) => a.is_synced).map((a) => a.id)
   )
-  const syncedAssetsDisplay = activeAccounts
+  const syncedAssetsDisplay = liveAccounts
     .filter((a) => a.is_synced && a.balance > 0)
     .reduce((sum, a) => sum + (Number.isFinite(Number(a.balance)) ? Number(a.balance) : 0), 0)
   const manualAssetsDisplay = holdings
