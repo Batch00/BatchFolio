@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
 import { DEMO_USER_ID } from '@/lib/constants'
+import { sessionSafeFetch } from '@/lib/session-fetch'
 import { isSimplefinUrl } from '@/supabase/functions/_shared/simplefin-sync'
 
 export async function POST(request) {
@@ -13,6 +14,7 @@ export async function POST(request) {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       {
         db: { schema: 'batchfolio' },
+        global: { fetch: sessionSafeFetch },
         cookies: {
           getAll() { return cookieStore.getAll() },
           setAll(cookiesToSet) {

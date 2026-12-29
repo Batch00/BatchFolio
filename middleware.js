@@ -1,5 +1,11 @@
 import { createServerClient } from '@supabase/ssr'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { sessionSafeFetch } from '@/lib/session-fetch'
+
+// supabase-js retries a failed refresh for up to 30 seconds. Stop waiting well
+// before the hosting limit for middleware.
+const SESSION_CHECK_TIMEOUT_MS = 5000
 
 export async function middleware(request) {
   const { pathname } = request.nextUrl
@@ -17,6 +23,7 @@ export async function middleware(request) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
       db: { schema: 'batchfolio' },
+      global: { fetch: sessionSafeFetch },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -34,17 +41,32 @@ export async function middleware(request) {
     },
   )
 
-  // Refresh session if expired
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Refresh session if expired. null means the check timed out
+  const check = await Promise.race([
+    supabase.auth.getUser(),
+    new Promise((resolve) => setTimeout(() => resolve(null), SESSION_CHECK_TIMEOUT_MS)),
+  ])
 
-  // Carry any refreshed or deleted auth cookies onto a redirect so they are not lost
-  function redirectTo(path) {
-    const redirect = NextResponse.redirect(new URL(path, request.url))
-    supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
-    return redirect
+  // Carry any refreshed or deleted auth cookies onto another response so they are not lost
+  function withAuthCookies(response) {
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie))
+    return response
   }
+
+  function redirectTo(path) {
+    return withAuthCookies(NextResponse.redirect(new URL(path, request.url)))
+  }
+
+  // A temporary error is not a sign-out, so never send it to the login page
+  if (!check || isAuthRetryableFetchError(check.error)) {
+    // Fetches get a plain 503, which makes Next.js reload the page in full
+    if (request.headers.get('sec-fetch-dest') === 'empty') {
+      return withAuthCookies(NextResponse.json({ error: "Can't connect, try again" }, { status: 503 }))
+    }
+    return withAuthCookies(NextResponse.rewrite(new URL('/cant-connect', request.url)))
+  }
+
+  const { user } = check.data
 
   if (!user && !pathname.startsWith('/login')) {
     return redirectTo('/login')
