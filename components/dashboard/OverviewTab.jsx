@@ -153,19 +153,25 @@ export default function OverviewTab({ onOpenDrawer, onDataLoaded }) {
     // Fetch sparklines and watchlist fundamentals in background
     const bgFetches = []
 
+    // Sparklines come from our own nightly prices, because one Polygon request per holding
+    // uses up its rate limit. The route takes 50 tickers at a time.
     if (holdingTickers.length > 0) {
+      const batches = []
+      for (let i = 0; i < holdingTickers.length; i += 50) batches.push(holdingTickers.slice(i, i + 50))
       bgFetches.push(
         Promise.all(
-          holdingTickers.map((t) =>
-            fetch(`/api/stock/sparkline?ticker=${t}`)
+          batches.map((batch) =>
+            fetch(`/api/holdings/history?tickers=${batch.join(',')}&days=10`)
               .then((r) => r.json())
-              .then((d) => ({ t, prices: d.prices ?? [] }))
-              .catch(() => ({ t, prices: [] })),
+              .then((d) => d.histories ?? {}),
           ),
         ).then((results) => {
           const map = {}
-          results.forEach(({ t, prices }) => {
-            map[t] = prices
+          Object.entries(Object.assign({}, ...results)).forEach(([t, history]) => {
+            // One price per day, even when several accounts hold the ticker
+            map[t] = Object.values(Object.fromEntries(
+              history.filter((h) => h.price > 0).map((h) => [h.date, h.price]),
+            ))
           })
           setSparklines(map)
         }).catch(err => console.error('Background fetch failed:', err)),

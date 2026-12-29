@@ -26,11 +26,11 @@ const CustomTooltip = ({ active, payload, label }) => {
   )
 }
 
-export default function StockPriceChart({ candles = [] }) {
+export default function StockPriceChart({ candles = [], rateLimited = false }) {
   if (candles.length === 0) {
     return (
       <div className="flex items-center justify-center h-64 text-sm text-[#7d8590]">
-        No chart data available.
+        {rateLimited ? 'Too many chart requests. Try again in a minute.' : 'No chart data available.'}
       </div>
     )
   }

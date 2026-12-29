@@ -165,8 +165,7 @@ Holdings RLS joins to accounts to verify `accounts.user_id = auth.uid()`. From t
 **Stock data (server-side proxies):**
 - `GET /api/stock/quote?ticker=` - returns price, change, changePercent, high, low, open, previousClose, name (Finnhub)
 - `GET /api/stock/fundamentals?ticker=` - returns marketCap, peRatio, eps, high52w, low52w, dividendYield, beta (Finnhub)
-- `GET /api/stock/chart?ticker=&range=30d` - ranges: 30d, 90d, 1y - returns `{ candles: [{date, open, high, low, close, volume}] }` (Polygon.io)
-- `GET /api/stock/sparkline?ticker=` - short candle series for sparklines (Polygon.io)
+- `GET /api/stock/chart?ticker=&range=30d` - ranges: 30d, 90d, 1y - returns `{ candles: [{date, open, high, low, close, volume}], rateLimited }` (Polygon.io). Fetches the full year once an hour per ticker, because the free tier allows 5 requests a minute. Never call it once per holding: the Overview sparklines use our own nightly prices through `/api/holdings/history?tickers=`
 - `GET /api/stock/news?ticker=` - recent news articles (Finnhub)
 - `GET /api/stock/search?q=` - symbol search/autocomplete (Finnhub)
 

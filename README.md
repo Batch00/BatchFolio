@@ -84,7 +84,7 @@ The app uses a data-terminal aesthetic -- dark slate background (`#0d1117`) with
 | Supabase | Auth, PostgreSQL, Edge Functions, RLS |
 | Recharts | Area charts, donut chart, sparklines |
 | Finnhub API | Live quotes, fundamentals, news (server-side only) |
-| Polygon.io | Historical price charts, sparklines (server-side only) |
+| Polygon.io | Historical price charts (server-side only) |
 | SimpleFIN Bridge | Bank and investment account sync |
 | @dnd-kit/core + @dnd-kit/sortable | Drag-to-reorder accounts |
 | Vercel | Hosting, CI/CD |
