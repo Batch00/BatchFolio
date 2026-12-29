@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase-browser'
+import { REQUEST_ACCESS_ENABLED } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -69,9 +70,11 @@ export default function SetPasswordPage() {
         <div className="w-full max-w-sm">
           <div className="bg-[#161b22] border border-[#21262d] rounded-md p-6 text-center">
             <p className="text-sm text-[#e6edf3] mb-1">Invite link invalid or expired</p>
-            <p className="text-xs text-[#7d8590]">
-              Contact the administrator to request a new invite.
-            </p>
+            {REQUEST_ACCESS_ENABLED && (
+              <p className="text-xs text-[#7d8590]">
+                Contact the administrator to request a new invite.
+              </p>
+            )}
           </div>
         </div>
       </div>

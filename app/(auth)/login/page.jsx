@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { getBrowserClient } from '@/lib/supabase-browser'
+import { REQUEST_ACCESS_ENABLED } from '@/lib/constants'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -147,7 +148,9 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-[#7d8590] mt-5" style={{ fontSize: 12 }}>
-          BatchFolio is invite-only. Contact the administrator to request access.
+          {REQUEST_ACCESS_ENABLED
+            ? 'BatchFolio is invite-only. Contact the administrator to request access.'
+            : 'This is a personal app, so sign-ups are closed. Try the demo to look around.'}
         </p>
       </div>
     </div>

@@ -39,12 +39,19 @@ export async function middleware(request) {
     data: { user },
   } = await supabase.auth.getUser()
 
+  // Carry any refreshed or deleted auth cookies onto a redirect so they are not lost
+  function redirectTo(path) {
+    const redirect = NextResponse.redirect(new URL(path, request.url))
+    supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+    return redirect
+  }
+
   if (!user && !pathname.startsWith('/login')) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return redirectTo('/login')
   }
 
   if (user && pathname.startsWith('/login')) {
-    return NextResponse.redirect(new URL('/', request.url))
+    return redirectTo('/')
   }
 
   return supabaseResponse

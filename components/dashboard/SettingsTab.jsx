@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { getBrowserClient } from '@/lib/supabase-browser'
 import { Input } from '@/components/ui/input'
 import { TriangleAlert } from 'lucide-react'
-import { DEMO_USER_ID } from '@/lib/constants'
 
 function relativeTime(isoString) {
   if (!isoString) return null
@@ -122,10 +122,11 @@ export default function SettingsTab({ isDemo, onDemoBlock }) {
   }
 
   async function handleSignOut() {
-    // The demo account is shared, so a visitor only ends their own session. Read the user
-    // from the session here because isDemo is false until the page has loaded the user.
-    const { data: { session } } = await supabase.auth.getSession()
-    await supabase.auth.signOut(session?.user.id === DEMO_USER_ID ? { scope: 'local' } : undefined)
+    // Always local: all the Batch Apps share one Supabase user, and every visitor shares the
+    // demo account, so the default scope would end sessions in other apps and on other devices.
+    await supabase.auth.signOut({ scope: 'local' })
+    // An accepted invite keeps a second session in localStorage, which the cookie client misses.
+    await getBrowserClient().auth.signOut({ scope: 'local' })
     window.location.reload()
   }
 

@@ -32,6 +32,7 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { fmt, fmtShares } from '@/lib/format'
+import { REQUEST_ACCESS_ENABLED } from '@/lib/constants'
 import ReturnCell from '@/components/dashboard/ReturnCell'
 import {
   PERIOD_HISTORY_DAYS,
@@ -1030,7 +1031,8 @@ export default function AccountsTab({ onOpenDrawer, isDemo, onDemoBlock }) {
           }}
         >
           <span style={{ color: '#fbbf24', fontSize: 12 }}>
-            Demo mode - browse read-only data. Sign up to manage your own portfolio.
+            Demo mode - browse read-only data.
+            {REQUEST_ACCESS_ENABLED && ' Sign up to manage your own portfolio.'}
           </span>
         </div>
       )}
