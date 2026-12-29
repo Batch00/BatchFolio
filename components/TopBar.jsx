@@ -183,7 +183,7 @@ export default function TopBar({
       }}
     >
       {/* Desktop top bar */}
-      <div className="hidden md:grid h-12 grid-cols-[1fr_auto_1fr] items-center px-4">
+      <div className="hidden md:grid h-12 grid-cols-[auto_1fr_auto] items-center px-4">
         {/* Left: Logo + Tabs */}
         <div className="flex items-center min-w-0">
           <div className="flex items-center gap-2 mr-4 flex-shrink-0">
@@ -206,7 +206,7 @@ export default function TopBar({
                 <button
                   key={id}
                   onClick={() => onTabChange(id)}
-                  className={`h-12 flex items-center px-2 lg:px-3 border-b-2 text-[11px] uppercase tracking-widest font-medium transition-colors ${
+                  className={`h-12 flex items-center px-2 xl:px-3 border-b-2 text-[11px] uppercase tracking-widest font-medium transition-colors ${
                     active
                       ? 'border-[#10b981] text-[#10b981]'
                       : 'border-transparent text-[#7d8590] hover:text-[#e6edf3]'
