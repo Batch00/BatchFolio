@@ -12,7 +12,7 @@ import TransactionsTab from '@/components/dashboard/TransactionsTab'
 import SettingsTab from '@/components/dashboard/SettingsTab'
 import StockDrawer from '@/components/StockDrawer'
 import { LayoutDashboard, Briefcase, PieChart, Star, Settings2, X, Receipt, TriangleAlert } from 'lucide-react'
-import { DEMO_USER_ID } from '@/lib/constants'
+import { DEMO_USER_ID, REQUEST_ACCESS_ENABLED } from '@/lib/constants'
 
 const TABS = [
   { id: 'overview',      label: 'Overview',      icon: LayoutDashboard },
@@ -191,9 +191,9 @@ export default function App() {
               className="underline underline-offset-2 hover:opacity-80 transition-opacity"
               style={{ color: '#fbbf24' }}
             >
-              Request access at batch-apps.com
-            </a>{' '}
-            to save your own portfolio.
+              {REQUEST_ACCESS_ENABLED ? 'Request access at batch-apps.com' : 'See more at batch-apps.com'}
+            </a>
+            {REQUEST_ACCESS_ENABLED && ' to save your own portfolio.'}
           </span>
         </div>
       )}
@@ -309,16 +309,18 @@ export default function App() {
           }}
         >
           <p className="text-sm text-[#e6edf3]">
-            This is a demo account.{' '}
+            {REQUEST_ACCESS_ENABLED
+              ? 'This is a demo account.'
+              : 'This is a demo account, so the data is read-only.'}{' '}
             <a
               href="https://www.batch-apps.com"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#10b981] hover:text-[#34d399] transition-colors"
             >
-              Request access at batch-apps.com
-            </a>{' '}
-            to save your own data.
+              {REQUEST_ACCESS_ENABLED ? 'Request access at batch-apps.com' : 'See more at batch-apps.com'}
+            </a>
+            {REQUEST_ACCESS_ENABLED && ' to save your own data.'}
           </p>
         </div>
       )}
