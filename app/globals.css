@@ -93,6 +93,8 @@ body {
   left: 0;
   right: 0;
   height: 90vh;
+  /* 90vh ignores Safari's toolbars and pushes the header off screen */
+  height: 90dvh;
   z-index: 50;
   background: #161b22;
   border-top: 1px solid #10b981;
@@ -106,6 +108,7 @@ body {
 .stock-drawer-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   -webkit-overflow-scrolling: touch;
 }

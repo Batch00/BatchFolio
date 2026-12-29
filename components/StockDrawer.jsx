@@ -224,7 +224,7 @@ export default function StockDrawer({ ticker, onClose }) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40"
+        className="fixed inset-0 z-40 touch-none"
         style={{ background: 'rgba(0,0,0,0.4)' }}
         onClick={onClose}
       />
@@ -232,12 +232,12 @@ export default function StockDrawer({ ticker, onClose }) {
       {/* Drawer - mobile: bottom sheet, desktop: right panel (via .stock-drawer CSS class) */}
       <div className="stock-drawer">
         {/* Mobile drag handle */}
-        <div className="flex justify-center pt-3 pb-1 flex-shrink-0 sm:hidden">
+        <div className="flex justify-center pt-3 pb-1 flex-shrink-0 touch-none sm:hidden">
           <div style={{ width: 32, height: 4, borderRadius: 2, background: '#3d4451' }} />
         </div>
 
         {/* Header */}
-        <div className="px-5 pt-4 pb-3 border-b border-[#21262d] flex-shrink-0">
+        <div className="px-5 pt-4 pb-3 border-b border-[#21262d] flex-shrink-0 touch-none">
           <div className="flex items-start justify-between mb-3">
             <div>
               {loading ? (
