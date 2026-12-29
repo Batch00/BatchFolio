@@ -6,6 +6,18 @@ import { getBrowserClient } from '@/lib/supabase-browser'
 import { Input } from '@/components/ui/input'
 import { TriangleAlert } from 'lucide-react'
 
+const SIGN_OUT_TIMEOUT_MS = 3000
+
+// Deletes this app's session from this device without asking the server. The cookies are
+// set for this host only, so the other Batch Apps keep theirs.
+function clearStoredSession() {
+  const key = `sb-${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split('.')[0]}-auth-token`
+  document.cookie.split('; ').map((c) => c.split('=')[0]).filter((name) => name.startsWith(key))
+    .forEach((name) => { document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax` })
+  Object.keys(localStorage).filter((name) => name.startsWith(key))
+    .forEach((name) => localStorage.removeItem(name))
+}
+
 function relativeTime(isoString) {
   if (!isoString) return null
   const diff = Date.now() - new Date(isoString).getTime()
@@ -124,10 +136,17 @@ export default function SettingsTab({ isDemo, onDemoBlock }) {
   async function handleSignOut() {
     // Always local: all the Batch Apps share one Supabase user, and every visitor shares the
     // demo account, so the default scope would end sessions in other apps and on other devices.
-    await supabase.auth.signOut({ scope: 'local' })
     // An accepted invite keeps a second session in localStorage, which the cookie client misses.
-    await getBrowserClient().auth.signOut({ scope: 'local' })
-    window.location.reload()
+    const signOuts = Promise.allSettled([
+      supabase.auth.signOut({ scope: 'local' }),
+      getBrowserClient().auth.signOut({ scope: 'local' }),
+    ])
+    await Promise.race([signOuts, new Promise((resolve) => setTimeout(resolve, SIGN_OUT_TIMEOUT_MS))])
+    // Supabase keeps the session when its request fails, so clear it here. Clear it again as the
+    // page unloads in case a late response wrote it back.
+    clearStoredSession()
+    window.addEventListener('pagehide', clearStoredSession)
+    window.location.replace('/login')
   }
 
   return (
