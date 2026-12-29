@@ -7,7 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { X } from 'lucide-react'
 import { fmt, fmtMarketCap, fmtShares } from '@/lib/format'
-import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts'
+import { chartDomain } from '@/lib/chartDomain'
+import { AreaChart, Area, Tooltip, YAxis, ResponsiveContainer } from 'recharts'
 
 const RANGES = ['30d', '90d', '1y']
 const RANGE_DAYS = { '30d': 30, '90d': 90, '1y': 365 }
@@ -207,6 +208,8 @@ export default function StockDrawer({ ticker, onClose }) {
   const posChange = posFirst && posLast ? posLast.value - posFirst.value : 0
   const posChangePct = posFirst?.value > 0 ? (posChange / posFirst.value) * 100 : 0
   const posPositive = posChange >= 0
+  const posColor = posPositive ? '#34d399' : '#f87171'
+  const posDomain = chartDomain(posChartData.map((d) => d.value))
 
   return (
     <>
@@ -279,6 +282,7 @@ export default function StockDrawer({ ticker, onClose }) {
                     {fmtNum(quote?.changePercent, { maximumFractionDigits: 2 })}%)
                   </span>
                 </Badge>
+                <span className="text-[10px] text-[#7d8590] ml-2">1 day</span>
               </div>
             </>
           )}
@@ -337,11 +341,12 @@ export default function StockDrawer({ ticker, onClose }) {
                 <AreaChart data={posChartData}>
                   <defs>
                     <linearGradient id="posGradSynced" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                      <stop offset="0%" stopColor={posColor} stopOpacity={0.3} />
+                      <stop offset="100%" stopColor={posColor} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <Area type="monotone" dataKey="value" stroke="#10b981" fill="url(#posGradSynced)" strokeWidth={1.5} dot={false} />
+                  <YAxis hide domain={posDomain} />
+                  <Area type="monotone" dataKey="value" stroke={posColor} fill="url(#posGradSynced)" strokeWidth={1.5} dot={false} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null
@@ -360,7 +365,7 @@ export default function StockDrawer({ ticker, onClose }) {
                 <span className={`font-mono text-xs ${posPositive ? 'text-[#34d399]' : 'text-[#f87171]'}`}>
                   {posPositive ? '+' : ''}{fmt(posChange)} ({posPositive ? '+' : ''}{posChangePct.toFixed(2)}%)
                 </span>
-                <span className="text-[10px] text-[#7d8590] ml-2">over selected range</span>
+                <span className="text-[10px] text-[#7d8590] ml-2">over selected range, incl. buys and sells</span>
               </p>
             </div>
           )}
@@ -398,11 +403,12 @@ export default function StockDrawer({ ticker, onClose }) {
                 <AreaChart data={posChartData}>
                   <defs>
                     <linearGradient id="posGradFinn" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                      <stop offset="0%" stopColor={posColor} stopOpacity={0.3} />
+                      <stop offset="100%" stopColor={posColor} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <Area type="monotone" dataKey="value" stroke="#10b981" fill="url(#posGradFinn)" strokeWidth={1.5} dot={false} />
+                  <YAxis hide domain={posDomain} />
+                  <Area type="monotone" dataKey="value" stroke={posColor} fill="url(#posGradFinn)" strokeWidth={1.5} dot={false} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null
@@ -421,7 +427,7 @@ export default function StockDrawer({ ticker, onClose }) {
                 <span className={`font-mono text-xs ${posPositive ? 'text-[#34d399]' : 'text-[#f87171]'}`}>
                   {posPositive ? '+' : ''}{fmt(posChange)} ({posPositive ? '+' : ''}{posChangePct.toFixed(2)}%)
                 </span>
-                <span className="text-[10px] text-[#7d8590] ml-2">over selected range</span>
+                <span className="text-[10px] text-[#7d8590] ml-2">over selected range, incl. buys and sells</span>
               </p>
             </div>
           )}
