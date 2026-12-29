@@ -8,7 +8,7 @@
 // when the first run timed out.
 // Both jobs must send an x-cron-secret header matching CRON_SECRET.
 // Required secrets: FINNHUB_API_KEY, APP_SUPABASE_URL,
-// SERVICE_ROLE_KEY, CRON_SECRET, DEMO_USER_ID (optional - skips demo user)
+// SERVICE_ROLE_KEY, CRON_SECRET, DEMO_USER_ID (optional - the demo user is found by email without it)
 //
 // Required SQL migrations (run in Supabase SQL editor before deploying):
 // alter table batchfolio.accounts add column if not exists is_excluded boolean default false;
@@ -20,8 +20,9 @@
 // supabase/manual/2026-11-19_snapshot_runs.sql (creates batchfolio.snapshot_runs)
 //
 // Order of a run: for each user, sync SimpleFIN within SYNC_BUDGET_MS, then always write
-// that user's snapshots from whatever is stored. Finnhub metadata refreshes run last, only
-// while the run is inside RUN_BUDGET_MS.
+// that user's snapshots from whatever is stored. The demo user goes after every real user, is
+// never synced, and is skipped when less than DEMO_MIN_MS is left. Finnhub metadata refreshes
+// run last, only while the run is inside RUN_BUDGET_MS.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { lookupSecurityMetadata, metadataFromLookup, saveRows, syncSimplefin } from '../_shared/simplefin-sync.js'
@@ -36,6 +37,9 @@ const SYNC_BUDGET_MS = 100_000
 // Time from the start of the run after which no sync continues and no metadata refresh starts.
 // Snapshots are still written after it. Kept well under the 150s Edge Function limit.
 const RUN_BUDGET_MS = 135_000
+// Time that must be left before the run deadline to start the demo user, whose quotes take about
+// a second per ticker. With less, the demo is skipped and the 22:50 UTC retry picks it up.
+const DEMO_MIN_MS = 20_000
 let finnhubQueue: Promise<void> = Promise.resolve()
 let lastFinnhubStart = 0
 
@@ -266,43 +270,50 @@ Deno.serve(async (req) => {
     }
   }
 
+  // The demo user goes last so it never delays a real user's snapshot
+  if (userIds.includes(DEMO_USER_ID)) {
+    userIds = [...userIds.filter((uid) => uid !== DEMO_USER_ID), DEMO_USER_ID]
+  }
+
   const results: { uid: string; ok: boolean; skipped?: boolean; error?: string }[] = []
   let budgetExceeded = 0
   let syncFailed = 0
   let syncFresh = 0
 
   for (const uid of userIds) {
-    // Skip demo user - their snapshot history is seeded and should not be overwritten
-    if (DEMO_USER_ID && uid === DEMO_USER_ID) {
+    const isDemo = uid === DEMO_USER_ID
+    if (isDemo && runDeadline - Date.now() < DEMO_MIN_MS) {
       results.push({ uid, ok: true, skipped: true })
       continue
     }
 
     // Sync SimpleFIN data first (if user has a connection), within this user's budget and
     // the run's. A sync failure or timeout never stops the snapshot below, which then uses
-    // the balances and holdings already stored.
-    try {
-      const outcome = await syncSimplefin({
-        supabase,
-        userId: uid,
-        deadline: Math.min(Date.now() + SYNC_BUDGET_MS, runDeadline),
-        // Finnhub is never called during the sync: refreshMetadata looks these up at the end
-        onMetadataDue: (task: MetadataTask) => {
-          run.metadataQueue.push(task)
-          return null
-        },
-      })
-      if (outcome.status === 'budget') budgetExceeded++
-      if (outcome.status === 'failed' || outcome.status === 'invalid') syncFailed++
-      if (outcome.status === 'fresh') syncFresh++
-      run.accountsNeedingAttention += outcome.counts.skippedAccounts
-      run.failedAccounts += outcome.counts.failedAccounts
-      run.failedHoldings += outcome.counts.failedHoldings
-      run.failedTransactions += outcome.counts.failedTransactions
-      run.failedSteps += outcome.counts.failedSteps
-    } catch (err) {
-      syncFailed++
-      console.error('[nightly] SimpleFIN sync failed:', (err as Error)?.name)
+    // the balances and holdings already stored. The demo user is never synced.
+    if (!isDemo) {
+      try {
+        const outcome = await syncSimplefin({
+          supabase,
+          userId: uid,
+          deadline: Math.min(Date.now() + SYNC_BUDGET_MS, runDeadline),
+          // Finnhub is never called during the sync: refreshMetadata looks these up at the end
+          onMetadataDue: (task: MetadataTask) => {
+            run.metadataQueue.push(task)
+            return null
+          },
+        })
+        if (outcome.status === 'budget') budgetExceeded++
+        if (outcome.status === 'failed' || outcome.status === 'invalid') syncFailed++
+        if (outcome.status === 'fresh') syncFresh++
+        run.accountsNeedingAttention += outcome.counts.skippedAccounts
+        run.failedAccounts += outcome.counts.failedAccounts
+        run.failedHoldings += outcome.counts.failedHoldings
+        run.failedTransactions += outcome.counts.failedTransactions
+        run.failedSteps += outcome.counts.failedSteps
+      } catch (err) {
+        syncFailed++
+        console.error('[nightly] SimpleFIN sync failed:', (err as Error)?.name)
+      }
     }
 
     try {

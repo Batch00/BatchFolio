@@ -199,7 +199,7 @@ Then, after every user's snapshot is written:
 5. Refreshes security metadata (name, security type) from Finnhub for holdings that are due, once per ticker and at most 20 tickers, and only while the run is inside its 120s budget. The rest wait for a later night. Each ticker's refresh interval is fixed between 5 and 9 days so holdings do not all come due on the same night
 6. Records the run in `batchfolio.snapshot_runs` (a row is inserted at the start and updated at the end, so a row with no `finished_at` is a run that was killed)
 
-The demo user is skipped. Transactions, holdings and snapshots are written in batched upserts, not one row per call.
+The demo user gets the same snapshots through the same code, but its SimpleFIN is never synced. It is processed after every real user, and skipped when less than 20s is left before the 135s mark; the 22:50 retry then picks it up. Transactions, holdings and snapshots are written in batched upserts, not one row per call.
 
 | | |
 |---|---|

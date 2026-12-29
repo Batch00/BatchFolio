@@ -201,6 +201,10 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.origin === DB_URL && url.pathname === '/auth/v1/user') {
     return Response.json({ id: world.session, aud: 'authenticated', email: 'person@example.test' })
   }
+  if (url.origin === DB_URL && url.pathname.startsWith('/auth/v1/admin/users/')) {
+    const id = url.pathname.split('/').at(-1)
+    return Response.json({ id, email: id === DEMO ? 'demo@batchfolio.app' : 'person@example.test' })
+  }
   if (url.host === world.sfHost) {
     world.sfCalls++
     if (world.sfMode === 'timeout') throw new DOMException('timed out', 'TimeoutError')
@@ -652,7 +656,7 @@ await section('6b. Every database error is counted and never stops the other acc
   check(`${allLogs.length} log lines carry no names, tickers, SimpleFIN ids, error text or URL`, allLogs.length > 50 && leaks.length === 0, leaks.slice(0, 3).join(' | '))
 })
 
-await section('7. The demo account gets a 403', async () => {
+await section('7. The demo account gets a 403 from Sync Now', async () => {
   reset(); signIn(DEMO)
   const writes = world.db.writes
   const res = await newRoute()
@@ -663,10 +667,71 @@ await section('7. The demo account gets a 403', async () => {
   check('a URL that is not SimpleFIN: 400, nothing sent', (await newRoute()).status === 400 && world.sfCalls === 0)
   reset(); world.db.tables.simplefin_connections[0].access_url = null
   check('no connection: 400', (await newRoute()).status === 400)
-  world.db.tables.simplefin_connections.push({ user_id: DEMO, access_url: accessUrl.href, last_synced_at: null })
-  world.sfCalls = 0
-  const r = await RUN['new nightly']()
-  check('nightly job skips the demo user', r.skipped === 1 && world.sfCalls === 0)
+})
+
+await section('7b. The nightly job snapshots the demo account last, without SimpleFIN', async () => {
+  // Manual accounts, as reset-demo seeds them, plus a connection that must never be used.
+  // The first id sorts before any other, so the demo is the first user the job reads.
+  const addDemo = () => {
+    const t = world.db.tables
+    const ids = ['00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000d2']
+    for (const id of ids) t.accounts.push({ id, user_id: DEMO, name: 'Demo', type: 'brokerage', provider: 'Demo', is_synced: false, is_excluded: false, is_hidden: false, balance: null })
+    const add = (account_id, ticker, shares, avg_cost_basis) => t.holdings.push({ id: randomUUID(), account_id, ticker, shares, avg_cost_basis, is_synced: false })
+    add(ids[0], 'AAA', 10, 40); add(ids[0], 'CASH', 1, 250); add(ids[1], 'AAA', 5, 40); add(ids[1], 'BBB', 2, 40)
+    t.liabilities.push({ id: randomUUID(), user_id: DEMO, name: 'Demo Loan', type: 'loan', balance: 300 })
+    t.simplefin_connections.push({ user_id: DEMO, access_url: accessUrl.href, last_synced_at: null })
+  }
+  const demoRows = (table) => world.db.tables[table].filter((r) => r.user_id === DEMO && r.date === today())
+  const demoSaved = () => near(demoRows('net_worth_snapshots')[0]?.net_worth, 800) && demoRows('account_snapshots').length === 2 && demoRows('holding_snapshots').length === 3
+  const demoEmpty = () => ['net_worth_snapshots', 'account_snapshots', 'holding_snapshots'].every((table) => demoRows(table).length === 0)
+  const realSnapshots = () => Object.fromEntries(Object.entries(saved({ snapshots: true })).filter(([k]) => k.endsWith('_snapshots')).map(([k, rows]) => [k, rows.filter((r) => !r.includes(DEMO))]))
+  const runEnded = () => world.db.tables.snapshot_runs.length === 1 && world.db.tables.snapshot_runs[0].finished_at != null
+
+  reset(); await run('new nightly')
+  const expected = realSnapshots()
+  check('the real user has snapshots to compare with', Object.values(expected).every((rows) => rows.length > 0))
+
+  reset(); addDemo()
+  let r = await run('new nightly')
+  check('demo gets net worth, account and holding snapshots for today', demoSaved() && r.processed === 2 && r.skipped === 0, JSON.stringify(r))
+  check('demo holdings are valued at the live quote', demoRows('holding_snapshots').every((s) => s.price === 50))
+  check('SimpleFIN is called for the real user only', world.sfCalls === 1 && world.db.tables.simplefin_connections[1].last_synced_at === null)
+  check('the real user is processed before the demo', isDeepStrictEqual(r.results.map((x) => x.uid), [USER, DEMO]))
+  same('the real user gets the same snapshots as without the demo', realSnapshots(), expected)
+
+  denoEnv.DEMO_USER_ID = ''
+  reset(); addDemo()
+  r = await run('new nightly')
+  denoEnv.DEMO_USER_ID = DEMO
+  check('same without the DEMO_USER_ID secret, found by email', demoSaved() && world.sfCalls === 1 && r.results.at(-1).uid === DEMO)
+
+  // Moves the clock while the real user's snapshot is written, so the demo starts late in the run
+  for (const [left, skipped] of [[25, 0], [19, 1]]) {
+    reset(); addDemo()
+    world.db.failWhen = ({ op, table, rows }) => {
+      if (op === 'upsert' && table === 'net_worth_snapshots' && rows[0].user_id === USER) clockOffset += (135 - left) * 1000
+      return null
+    }
+    r = await run('new nightly')
+    check(`${left}s left: demo is ${skipped ? 'skipped and counted' : 'saved'}`, r.skipped === skipped && r.failed === 0 && (skipped ? demoEmpty() : demoSaved()), JSON.stringify(r))
+    same(`${left}s left: real user still saved`, realSnapshots(), expected)
+    check(`${left}s left: the run records its end`, runEnded() && world.db.tables.snapshot_runs[0].skipped === skipped)
+  }
+  world.db.failWhen = null
+  r = await RUN['new nightly']()
+  check('the retry picks up the skipped demo', demoSaved() && r.processed === 2 && r.skipped === 0)
+
+  const failures = {
+    'accounts not read': ({ op, table, url }) => (op === 'select' && table === 'accounts' && url.searchParams.get('user_id') === `eq.${DEMO}` ? '57014' : null),
+    'net worth not saved': ({ op, table, rows }) => (op === 'upsert' && table === 'net_worth_snapshots' && rows[0].user_id === DEMO ? '57014' : null),
+  }
+  for (const [label, failWhen] of Object.entries(failures)) {
+    reset(); addDemo()
+    world.db.failWhen = failWhen
+    r = await run('new nightly')
+    check(`demo ${label}: counted as failed, the run records its end`, demoEmpty() && r.processed === 1 && r.failed === 1 && runEnded(), JSON.stringify(r))
+    same(`demo ${label}: real user still saved`, realSnapshots(), expected)
+  }
 })
 
 await section('Safety', async () => {

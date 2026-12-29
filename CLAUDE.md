@@ -216,7 +216,7 @@ SimpleFIN syncs real bank/brokerage balances and transactions via a user-provide
 - Finnhub metadata refreshes run after every user's snapshot is written, once per ticker, only while the run budget lasts. The metadata TTL is 5-9 days per ticker (`metadataTtlMs` in `_shared/simplefin-sync.js`)
 - Transactions, holdings and snapshots are written in batched array upserts (chunks of 500). Every row in one batch must have the same keys, because supabase-js nulls a column a row leaves out. A batch the database rejects for its data is retried row by row
 - Records each run in `batchfolio.snapshot_runs` (insert at start, update at end) and logs a `[nightly] Run summary` line
-- Skips the demo user (the `DEMO_USER_ID` secret, or the demo email when the secret is not set)
+- The demo user (the `DEMO_USER_ID` secret, or the demo email when the secret is not set) gets the same snapshots through the same code, but is never synced with SimpleFIN. It goes after every real user, and is counted as skipped when less than `DEMO_MIN_MS` (20s) is left before the run deadline, so the 22:50 retry picks it up
 - All `.from()` calls must use `.schema('batchfolio')` because the client is initialized without a default schema
 - Secrets use `APP_SUPABASE_URL` and `SERVICE_ROLE_KEY` naming - the `SUPABASE_` prefix is reserved by Supabase and cannot be used for custom secrets
 
